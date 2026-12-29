@@ -1,0 +1,4 @@
+command: ["streamlit", "run", "app.py"]
+env:
+  - name: PIG_ENDPOINT_NAME
+    valueFrom: image-endpoint

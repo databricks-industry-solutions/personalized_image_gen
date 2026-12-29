@@ -1,0 +1,13 @@
+[project]
+name = "personalized-image-gen-app"
+version = "0.1.0"
+description = "Databricks App for generating images with the fine-tuned FLUX.2 [klein] model"
+requires-python = ">=3.11"
+dependencies = [
+    "databricks-sdk>=0.81",
+    "pillow>=11",
+    "streamlit>=1.45",
+]
+
+[tool.uv]
+package = false
