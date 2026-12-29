@@ -1,0 +1,70 @@
+# Optional: run the whole accelerator end to end as a serverless Lakeflow Job,
+# ending with the Model Serving endpoint and the Databricks App.
+#
+#   databricks bundle deploy --profile <profile> --var catalog=<catalog>
+#   databricks bundle run personalized_image_gen --profile <profile>
+bundle:
+  name: personalized-image-gen
+
+variables:
+  catalog:
+    description: Catalog for the volumes and the model (created if it doesn't exist and you have permission)
+    default: personalized_image_gen
+  schema:
+    description: Schema for the volumes and the model
+    default: chair
+  experiment_name:
+    description: MLflow experiment in the deploying user's home folder
+    default: personalized_image_gen
+  max_train_steps:
+    description: LoRA training steps per chair
+    default: "500"
+  endpoint_name:
+    description: Model Serving endpoint created by 04_deploy_model
+    default: flux2-klein-chair
+  app_name:
+    description: Name of the Databricks App created by 05_deploy_app (max 30 characters)
+    default: personalized-image-gen
+
+targets:
+  default:
+    default: true
+
+resources:
+  jobs:
+    personalized_image_gen:
+      name: personalized-image-gen
+      # STANDARD: an on-demand demo run with no deadline; cheaper than PERFORMANCE_OPTIMIZED.
+      performance_target: STANDARD
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+        - {name: experiment_name, default: "${var.experiment_name}"}
+        - {name: max_train_steps, default: "${var.max_train_steps}"}
+        - {name: endpoint_name, default: "${var.endpoint_name}"}
+        - {name: app_name, default: "${var.app_name}"}
+      # GPU notebooks run on serverless GPU (1xA10, Databricks AI environment). 03_fine_tuning
+      # submits the training itself as a separate serverless H100 job. The other notebooks run
+      # on CPU serverless compute. All notebooks install their packages with %pip.
+      environments:
+        - environment_key: ai
+          spec:
+            base_environment: databricks_ai_v6
+      tasks:
+        - task_key: introduction
+          notebook_task: {notebook_path: ./01_introduction.ipynb}
+          environment_key: ai
+          compute: {hardware_accelerator: GPU_1xA10}
+        - task_key: data_prep
+          notebook_task: {notebook_path: ./02_data_prep.ipynb}
+        - task_key: fine_tuning
+          depends_on: [{task_key: data_prep}]
+          notebook_task: {notebook_path: ./03_fine_tuning.ipynb}
+          environment_key: ai
+          compute: {hardware_accelerator: GPU_1xA10}
+        - task_key: deploy_model
+          depends_on: [{task_key: fine_tuning}]
+          notebook_task: {notebook_path: ./04_deploy_model.ipynb}
+        - task_key: deploy_app
+          depends_on: [{task_key: deploy_model}]
+          notebook_task: {notebook_path: ./05_deploy_app.ipynb}
